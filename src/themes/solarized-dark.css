@@ -1,0 +1,39 @@
+/*
+ * Example custom theme. The file name (without .css) is the theme id.
+ * Copy this file, rename it, change the values, then use
+ * Affichage > Thème > Recharger les thèmes.
+ */
+:root[data-theme="solarized-dark"] {
+  color-scheme: dark;
+  --bg: #002b36;
+  --fg: #93a1a1;
+  --muted: #657b83;
+  --border: #0d4655;
+  --panel: #073642;
+  --tab-active: #002b36;
+  --accent: #268bd2;
+  --danger: #dc322f;
+  --selection: #0d4655;
+  --cursor: #93a1a1;
+  --gutter-fg: #586e75;
+  --line-active: #073642;
+
+  --md-heading: #268bd2;
+  --md-emphasis: #6c71c4;
+  --md-strong: #eee8d5;
+  --md-link: #2aa198;
+  --md-url: #657b83;
+  --md-code: #cb4b16;
+  --md-code-bg: #073642;
+  --md-quote: #839496;
+  --md-meta: #586e75;
+
+  --hl-keyword: #859900;
+  --hl-string: #2aa198;
+  --hl-comment: #586e75;
+  --hl-number: #d33682;
+  --hl-function: #268bd2;
+  --hl-type: #b58900;
+  --hl-attr: #b58900;
+  --hl-tag: #268bd2;
+}

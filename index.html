@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: https: http:; font-src 'self' data:; connect-src 'none'; object-src 'none'">
+  <title>Markdown Editor</title>
+  <link rel="stylesheet" href="src/themes.css">
+  <link rel="stylesheet" href="src/styles.css">
+  <style id="custom-themes"></style>
+</head>
+<body>
+  <header id="tabbar">
+    <div id="tabs" role="tablist"></div>
+    <button id="new-tab" title="Nouveau fichier (Ctrl+N)" aria-label="Nouveau fichier">+</button>
+  </header>
+
+  <main id="workspace" class="mode-split">
+    <section id="editor-pane"></section>
+    <div id="splitter" role="separator" aria-orientation="vertical"></div>
+    <section id="preview-pane">
+      <article id="preview" class="markdown-body"></article>
+    </section>
+  </main>
+
+  <div id="empty" hidden>
+    <p>Aucun fichier ouvert</p>
+    <div class="empty-actions">
+      <button id="empty-new">Nouveau <kbd>Ctrl+N</kbd></button>
+      <button id="empty-open">Ouvrir… <kbd>Ctrl+O</kbd></button>
+    </div>
+  </div>
+
+  <footer id="statusbar">
+    <span id="status-path"></span>
+    <span class="spacer"></span>
+    <span id="status-pos"></span>
+    <span id="status-words"></span>
+    <div id="view-switch" role="group" aria-label="Mode d'affichage">
+      <button data-mode="editor" title="Markdown seul (Ctrl+1)">Markdown</button>
+      <button data-mode="split" title="Markdown + aperçu (Ctrl+2)">Les deux</button>
+      <button data-mode="preview" title="Aperçu seul (Ctrl+3)">Aperçu</button>
+    </div>
+  </footer>
+
+  <script type="module" src="dist/renderer.js"></script>
+</body>
+</html>

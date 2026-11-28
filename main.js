@@ -1,0 +1,312 @@
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const fs = require('fs');
+const fsp = fs.promises;
+const path = require('path');
+
+const BUILTIN_THEMES = [
+  { id: 'light', label: 'Clair' },
+  { id: 'dark', label: 'Sombre' },
+  { id: 'sepia', label: 'Sépia' },
+  { id: 'nord', label: 'Nord' },
+];
+const MD_FILTERS = [
+  { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd', 'mdx', 'txt'] },
+  { name: 'Tous les fichiers', extensions: ['*'] },
+];
+const DEFAULTS = {
+  theme: 'light',
+  viewMode: 'split',
+  fontSize: 15,
+  wrap: true,
+  splitRatio: 0.5,
+  bounds: { width: 1200, height: 800 },
+  maximized: false,
+  session: { files: [], active: 0 },
+};
+
+let settings;
+let win = null;
+let allowClose = false;
+
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+const themesDir = () => path.join(app.getPath('userData'), 'themes');
+
+function loadSettings() {
+  try {
+    settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) };
+  } catch {
+    settings = { ...DEFAULTS };
+  }
+}
+
+function saveSettings() {
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
+}
+
+function ensureThemesDir() {
+  if (fs.existsSync(themesDir())) return;
+  fs.mkdirSync(themesDir(), { recursive: true });
+  const sample = path.join(__dirname, 'src', 'themes', 'solarized-dark.css');
+  fs.writeFileSync(path.join(themesDir(), 'solarized-dark.css'), fs.readFileSync(sample));
+}
+
+function customThemes() {
+  try {
+    return fs
+      .readdirSync(themesDir())
+      .filter((f) => f.endsWith('.css'))
+      .sort()
+      .map((f) => ({
+        id: path.basename(f, '.css'),
+        label: path.basename(f, '.css'),
+        css: fs.readFileSync(path.join(themesDir(), f), 'utf8'),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function filesFromArgv(argv, cwd) {
+  return argv
+    .slice(app.isPackaged ? 1 : 2)
+    .filter((a) => !a.startsWith('-'))
+    .map((a) => path.resolve(cwd, a))
+    .filter((p) => {
+      try {
+        return fs.statSync(p).isFile();
+      } catch {
+        return false;
+      }
+    });
+}
+
+async function readDoc(p) {
+  const [content, stat] = await Promise.all([fsp.readFile(p, 'utf8'), fsp.stat(p)]);
+  return { path: p, content, mtime: stat.mtimeMs };
+}
+
+const send = (channel, ...args) => win && win.webContents.send(channel, ...args);
+const menuAction = (action) => () => send('menu', action);
+const item = (label, accelerator, action, extra = {}) => ({
+  label,
+  accelerator,
+  registerAccelerator: false,
+  click: menuAction(action),
+  ...extra,
+});
+
+function buildMenu() {
+  const themeItem = (t) => ({
+    label: t.label,
+    type: 'radio',
+    checked: settings.theme === t.id,
+    click: menuAction(`theme:${t.id}`),
+  });
+  const custom = customThemes();
+  const template = [
+    {
+      label: '&Fichier',
+      submenu: [
+        item('Nouveau', 'CmdOrCtrl+N', 'new'),
+        item('Ouvrir…', 'CmdOrCtrl+O', 'open'),
+        { type: 'separator' },
+        item('Enregistrer', 'CmdOrCtrl+S', 'save'),
+        item('Enregistrer sous…', 'CmdOrCtrl+Shift+S', 'saveAs'),
+        item('Tout enregistrer', 'CmdOrCtrl+Alt+S', 'saveAll'),
+        { type: 'separator' },
+        item("Fermer l'onglet", 'CmdOrCtrl+W', 'closeTab'),
+        { type: 'separator' },
+        { label: 'Quitter', accelerator: 'CmdOrCtrl+Q', click: () => win && win.close() },
+      ],
+    },
+    {
+      label: '&Édition',
+      submenu: [
+        item('Annuler', 'CmdOrCtrl+Z', 'undo'),
+        item('Rétablir', 'CmdOrCtrl+Shift+Z', 'redo'),
+        { type: 'separator' },
+        { role: 'cut', label: 'Couper' },
+        { role: 'copy', label: 'Copier' },
+        { role: 'paste', label: 'Coller' },
+        { role: 'selectAll', label: 'Tout sélectionner' },
+        { type: 'separator' },
+        item('Rechercher / Remplacer', 'CmdOrCtrl+F', 'find'),
+        { type: 'separator' },
+        item('Gras', 'CmdOrCtrl+B', 'bold'),
+        item('Italique', 'CmdOrCtrl+I', 'italic'),
+        item('Code', 'CmdOrCtrl+E', 'code'),
+        item('Lien', 'CmdOrCtrl+K', 'link'),
+      ],
+    },
+    {
+      label: '&Affichage',
+      submenu: [
+        item('Markdown seul', 'CmdOrCtrl+1', 'view:editor', { type: 'radio', checked: settings.viewMode === 'editor' }),
+        item('Markdown + aperçu', 'CmdOrCtrl+2', 'view:split', { type: 'radio', checked: settings.viewMode === 'split' }),
+        item('Aperçu seul', 'CmdOrCtrl+3', 'view:preview', { type: 'radio', checked: settings.viewMode === 'preview' }),
+        { type: 'separator' },
+        {
+          label: 'Thème',
+          submenu: [
+            ...BUILTIN_THEMES.map(themeItem),
+            ...(custom.length ? [{ type: 'separator' }, ...custom.map(themeItem)] : []),
+            { type: 'separator' },
+            { label: 'Ouvrir le dossier des thèmes', click: () => shell.openPath(themesDir()) },
+            { label: 'Recharger les thèmes', click: menuAction('reloadThemes') },
+          ],
+        },
+        { type: 'separator' },
+        item('Retour à la ligne', 'Alt+Z', 'wrap', { type: 'checkbox', checked: settings.wrap }),
+        item('Agrandir le texte', 'CmdOrCtrl+=', 'fontInc'),
+        item('Réduire le texte', 'CmdOrCtrl+-', 'fontDec'),
+        item('Taille par défaut', 'CmdOrCtrl+0', 'fontReset'),
+        { type: 'separator' },
+        item('Onglet suivant', 'Ctrl+Tab', 'nextTab'),
+        item('Onglet précédent', 'Ctrl+Shift+Tab', 'prevTab'),
+        { type: 'separator' },
+        { role: 'togglefullscreen', label: 'Plein écran' },
+        { role: 'toggleDevTools', label: 'Outils de développement' },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    ...settings.bounds,
+    minWidth: 480,
+    minHeight: 320,
+    show: false,
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    backgroundColor: settings.theme === 'light' ? '#ffffff' : '#1e1f22',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  if (settings.maximized) win.maximize();
+  win.once('ready-to-show', () => win.show());
+  win.loadFile(path.join(__dirname, 'index.html'));
+
+  // Nothing ever navigates away from the app page.
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+
+  win.on('close', (e) => {
+    if (!allowClose) {
+      e.preventDefault();
+      send('app:request-close');
+      return;
+    }
+    settings.maximized = win.isMaximized();
+    if (!settings.maximized) settings.bounds = win.getBounds();
+    saveSettings();
+  });
+  win.on('closed', () => (win = null));
+}
+
+ipcMain.handle('app:init', () => ({
+  settings,
+  themes: { builtin: BUILTIN_THEMES, custom: customThemes() },
+  argvFiles: filesFromArgv(process.argv, process.cwd()),
+}));
+
+ipcMain.handle('settings:set', (_e, partial) => {
+  settings = { ...settings, ...partial };
+  saveSettings();
+  buildMenu();
+});
+
+ipcMain.handle('themes:list', () => {
+  buildMenu();
+  return customThemes();
+});
+
+ipcMain.handle('dialog:open', async () => {
+  const res = await dialog.showOpenDialog(win, {
+    properties: ['openFile', 'multiSelections'],
+    filters: MD_FILTERS,
+  });
+  return res.canceled ? [] : res.filePaths;
+});
+
+ipcMain.handle('dialog:saveAs', async (_e, defaultPath) => {
+  const res = await dialog.showSaveDialog(win, { defaultPath, filters: MD_FILTERS });
+  if (res.canceled || !res.filePath) return null;
+  return path.extname(res.filePath) ? res.filePath : `${res.filePath}.md`;
+});
+
+ipcMain.handle('dialog:unsaved', async (_e, name) => {
+  const res = await dialog.showMessageBox(win, {
+    type: 'warning',
+    buttons: ['Enregistrer', 'Ne pas enregistrer', 'Annuler'],
+    defaultId: 0,
+    cancelId: 2,
+    message: `Enregistrer les modifications de « ${name} » ?`,
+    detail: 'Vos modifications seront perdues si vous ne les enregistrez pas.',
+  });
+  return res.response; // 0 save, 1 discard, 2 cancel
+});
+
+ipcMain.handle('dialog:confirm', async (_e, message, detail) => {
+  const res = await dialog.showMessageBox(win, {
+    type: 'question',
+    buttons: ['Oui', 'Non'],
+    defaultId: 0,
+    cancelId: 1,
+    message,
+    detail,
+  });
+  return res.response === 0;
+});
+
+ipcMain.handle('dialog:error', (_e, message, detail) => {
+  dialog.showMessageBox(win, { type: 'error', message, detail });
+});
+
+ipcMain.handle('file:read', (_e, p) => readDoc(p));
+
+ipcMain.handle('file:write', async (_e, p, content) => {
+  await fsp.writeFile(p, content, 'utf8');
+  return (await fsp.stat(p)).mtimeMs;
+});
+
+ipcMain.handle('file:mtimes', (_e, paths) =>
+  Promise.all(paths.map((p) => fsp.stat(p).then((s) => s.mtimeMs, () => null))),
+);
+
+ipcMain.handle('shell:openExternal', (_e, url) => {
+  if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
+});
+
+ipcMain.handle('shell:openPath', (_e, p) => shell.openPath(p));
+
+ipcMain.on('app:close-ready', () => {
+  allowClose = true;
+  if (win) win.close();
+});
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', (_e, argv, cwd) => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+    const files = filesFromArgv(argv, cwd);
+    if (files.length) send('open-paths', files);
+  });
+
+  app.whenReady().then(() => {
+    loadSettings();
+    ensureThemesDir();
+    buildMenu();
+    createWindow();
+  });
+
+  app.on('window-all-closed', () => app.quit());
+}

@@ -1,0 +1,153 @@
+/*
+ * Built-in themes. A theme is a set of CSS variables scoped to
+ * :root[data-theme="<id>"]. Custom themes follow the same format and live in
+ * ~/.config/markdown-editor/themes/<id>.css (menu Affichage > Thème).
+ */
+
+:root {
+  --font-ui: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", ui-monospace, monospace;
+  --font-preview: var(--font-ui);
+  --font-size: 15px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #24292f;
+  --muted: #6e7781;
+  --border: #d8dee4;
+  --panel: #f6f8fa;
+  --tab-active: #ffffff;
+  --accent: #0969da;
+  --danger: #cf222e;
+  --selection: #b6d7ff;
+  --cursor: #0969da;
+  --gutter-fg: #a0a8b0;
+  --line-active: #f3f6f9;
+
+  --md-heading: #0550ae;
+  --md-emphasis: #8250df;
+  --md-strong: #24292f;
+  --md-link: #0969da;
+  --md-url: #6e7781;
+  --md-code: #953800;
+  --md-code-bg: #f6f8fa;
+  --md-quote: #57606a;
+  --md-meta: #a0a8b0;
+
+  --hl-keyword: #cf222e;
+  --hl-string: #0a3069;
+  --hl-comment: #6e7781;
+  --hl-number: #0550ae;
+  --hl-function: #8250df;
+  --hl-type: #953800;
+  --hl-attr: #116329;
+  --hl-tag: #116329;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1e1f22;
+  --fg: #d4d7dc;
+  --muted: #8b9099;
+  --border: #393b40;
+  --panel: #2b2d30;
+  --tab-active: #1e1f22;
+  --accent: #4d9cf8;
+  --danger: #f2706d;
+  --selection: #214283;
+  --cursor: #d4d7dc;
+  --gutter-fg: #5c6068;
+  --line-active: #26282c;
+
+  --md-heading: #6cb6ff;
+  --md-emphasis: #c79bf2;
+  --md-strong: #f0f2f5;
+  --md-link: #4d9cf8;
+  --md-url: #8b9099;
+  --md-code: #e5a96b;
+  --md-code-bg: #2b2d30;
+  --md-quote: #9aa0a8;
+  --md-meta: #5c6068;
+
+  --hl-keyword: #f47067;
+  --hl-string: #96d0ff;
+  --hl-comment: #768390;
+  --hl-number: #6cb6ff;
+  --hl-function: #dcbdfb;
+  --hl-type: #f69d50;
+  --hl-attr: #8ddb8c;
+  --hl-tag: #8ddb8c;
+}
+
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --bg: #f5efe2;
+  --fg: #433422;
+  --muted: #8a7a63;
+  --border: #ddd1b9;
+  --panel: #ebe2cf;
+  --tab-active: #f5efe2;
+  --accent: #a0522d;
+  --danger: #b03a2e;
+  --selection: #e3d2ad;
+  --cursor: #a0522d;
+  --gutter-fg: #b5a68c;
+  --line-active: #efe7d6;
+  --font-preview: Georgia, "DejaVu Serif", serif;
+
+  --md-heading: #7a3e15;
+  --md-emphasis: #7d5a2b;
+  --md-strong: #2e2418;
+  --md-link: #a0522d;
+  --md-url: #8a7a63;
+  --md-code: #6b4f1d;
+  --md-code-bg: #ebe2cf;
+  --md-quote: #7a6a52;
+  --md-meta: #b5a68c;
+
+  --hl-keyword: #9c3d2b;
+  --hl-string: #4f6b2b;
+  --hl-comment: #9a8a70;
+  --hl-number: #7a3e15;
+  --hl-function: #6a4b8a;
+  --hl-type: #8a5a1d;
+  --hl-attr: #4f6b2b;
+  --hl-tag: #9c3d2b;
+}
+
+:root[data-theme="nord"] {
+  color-scheme: dark;
+  --bg: #2e3440;
+  --fg: #d8dee9;
+  --muted: #8a93a6;
+  --border: #434c5e;
+  --panel: #3b4252;
+  --tab-active: #2e3440;
+  --accent: #88c0d0;
+  --danger: #bf616a;
+  --selection: #434c5e;
+  --cursor: #d8dee9;
+  --gutter-fg: #616e88;
+  --line-active: #353b49;
+
+  --md-heading: #88c0d0;
+  --md-emphasis: #b48ead;
+  --md-strong: #eceff4;
+  --md-link: #81a1c1;
+  --md-url: #8a93a6;
+  --md-code: #ebcb8b;
+  --md-code-bg: #3b4252;
+  --md-quote: #a3abba;
+  --md-meta: #616e88;
+
+  --hl-keyword: #81a1c1;
+  --hl-string: #a3be8c;
+  --hl-comment: #616e88;
+  --hl-number: #b48ead;
+  --hl-function: #88c0d0;
+  --hl-type: #8fbcbb;
+  --hl-attr: #8fbcbb;
+  --hl-tag: #81a1c1;
+}
