@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
-const EVENTS = ['menu', 'open-paths', 'app:request-close'];
+const EVENTS = ['menu', 'open-paths', 'app:request-close', 'file:changed'];
 
 contextBridge.exposeInMainWorld('api', {
   init: invoke('app:init'),
@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('api', {
   readFile: invoke('file:read'),
   writeFile: invoke('file:write'),
   mtimes: invoke('file:mtimes'),
+  watchFiles: invoke('files:watch'),
   openExternal: invoke('shell:openExternal'),
   openPath: invoke('shell:openPath'),
   closeReady: () => ipcRenderer.send('app:close-ready'),

@@ -87,6 +87,51 @@ async function readDoc(p) {
 }
 
 const send = (channel, ...args) => win && win.webContents.send(channel, ...args);
+
+// Watch the parent directory, not the file: most editors save by writing a temp
+// file and renaming it over the original, which would orphan a file watcher.
+const dirWatchers = new Map(); // dir -> { watcher, names: Set, timers: Map }
+const CHANGE_DEBOUNCE_MS = 200;
+
+function watchFiles(paths) {
+  const wanted = new Map();
+  for (const p of paths) {
+    const dir = path.dirname(p);
+    if (!wanted.has(dir)) wanted.set(dir, new Set());
+    wanted.get(dir).add(path.basename(p));
+  }
+  for (const [dir, entry] of dirWatchers) {
+    if (wanted.has(dir)) continue;
+    entry.watcher.close();
+    entry.timers.forEach(clearTimeout);
+    dirWatchers.delete(dir);
+  }
+  for (const [dir, names] of wanted) {
+    const existing = dirWatchers.get(dir);
+    if (existing) {
+      existing.names = names;
+      continue;
+    }
+    const entry = { watcher: null, names, timers: new Map() };
+    try {
+      entry.watcher = fs.watch(dir, (_event, name) => {
+        if (!name || !entry.names.has(name)) return;
+        clearTimeout(entry.timers.get(name));
+        entry.timers.set(name, setTimeout(() => {
+          entry.timers.delete(name);
+          send('file:changed', path.join(dir, name));
+        }, CHANGE_DEBOUNCE_MS));
+      });
+    } catch {
+      continue; // directory gone or unreadable: the focus check still covers it
+    }
+    entry.watcher.on('error', () => {
+      entry.watcher.close();
+      dirWatchers.delete(dir);
+    });
+    dirWatchers.set(dir, entry);
+  }
+}
 const menuAction = (action) => () => send('menu', action);
 const item = (label, accelerator, action, extra = {}) => ({
   label,
@@ -274,6 +319,8 @@ ipcMain.handle('file:write', async (_e, p, content) => {
   await fsp.writeFile(p, content, 'utf8');
   return (await fsp.stat(p)).mtimeMs;
 });
+
+ipcMain.handle('files:watch', (_e, paths) => watchFiles(paths));
 
 ipcMain.handle('file:mtimes', (_e, paths) =>
   Promise.all(paths.map((p) => fsp.stat(p).then((s) => s.mtimeMs, () => null))),

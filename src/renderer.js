@@ -311,7 +311,18 @@ function activate(tab) {
   updateStatus();
 }
 
+// Every change to the set of open paths ends in renderTabs(): sync the watchers there.
+let watchedKey = '';
+function syncWatchedFiles() {
+  const paths = [...new Set(tabs.filter((tab) => tab.path).map((tab) => tab.path))];
+  const key = paths.join('\n');
+  if (key === watchedKey) return;
+  watchedKey = key;
+  api.watchFiles(paths);
+}
+
 function renderTabs() {
+  syncWatchedFiles();
   els.tabs.replaceChildren(...tabs.map((tab) => {
     const el = document.createElement('div');
     el.className = 'tab';
@@ -693,6 +704,7 @@ document.addEventListener('drop', (e) => {
 });
 
 window.addEventListener('focus', checkExternalChanges);
+api.on('file:changed', checkExternalChanges);
 
 // ---------------------------------------------------------------- boot
 
