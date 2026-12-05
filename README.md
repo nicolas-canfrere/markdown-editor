@@ -13,6 +13,7 @@
 - Thèmes intégrés (clair, sombre, sépia, nord, Dracula, GitHub sombre, Gruvbox sombre et clair) et thèmes personnalisés en CSS.
 - Rechercher / remplacer, raccourcis de mise en forme.
 - Aperçu : tables GFM, listes de tâches, code coloré, images en chemin relatif, liens d'ancre ; les liens web s'ouvrent dans le navigateur et les liens vers d'autres `.md` dans un nouvel onglet. Le HTML est assaini (DOMPurify).
+- Explorateur de dossier en panneau latéral : dossiers et fichiers Markdown, fichiers cachés exclus, mis à jour en direct.
 - Glisser-déposer de fichiers, ouverture depuis la ligne de commande (dans la fenêtre déjà ouverte).
 - Rechargement des fichiers modifiés par un autre programme.
 - Restauration de la session : fichiers ouverts, réglages, taille de la fenêtre.
@@ -76,6 +77,7 @@ markdown-editor notes.md autre.md
 | Action | Raccourci |
 |---|---|
 | Nouveau / Ouvrir | `Ctrl+N` / `Ctrl+O` |
+| Ouvrir un dossier / afficher l'explorateur | `Ctrl+Shift+O` / `Ctrl+Shift+E` |
 | Enregistrer / Enregistrer sous / Tout enregistrer | `Ctrl+S` / `Ctrl+Shift+S` / `Ctrl+Alt+S` |
 | Fermer l'onglet | `Ctrl+W` |
 | Onglet suivant / précédent | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
@@ -102,5 +104,5 @@ Toutes les variables disponibles sont listées dans `src/themes.css`. Après mod
 
 ## Fichiers de configuration
 
-- `~/.config/markdown-editor/settings.json` : thème, mode d'affichage, taille du texte, retour à la ligne, fenêtre, session.
+- `~/.config/markdown-editor/settings.json` : thème, mode d'affichage, taille du texte, retour à la ligne, fenêtre, session, dossier de l'explorateur.
 - `~/.config/markdown-editor/themes/` : thèmes personnalisés.

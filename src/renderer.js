@@ -23,6 +23,11 @@ const els = {
   preview: $('#preview'),
   splitter: $('#splitter'),
   empty: $('#empty'),
+  explorer: $('#explorer'),
+  explorerSplitter: $('#explorer-splitter'),
+  explorerTitle: $('#explorer-title'),
+  explorerTree: $('#explorer-tree'),
+  explorerEmpty: $('#explorer-empty'),
   customThemes: $('#custom-themes'),
   statusPath: $('#status-path'),
   statusPos: $('#status-pos'),
@@ -323,6 +328,7 @@ function syncWatchedFiles() {
 
 function renderTabs() {
   syncWatchedFiles();
+  markExplorerFiles();
   els.tabs.replaceChildren(...tabs.map((tab) => {
     const el = document.createElement('div');
     el.className = 'tab';
@@ -582,11 +588,179 @@ els.splitter.addEventListener('mousedown', (e) => {
   document.addEventListener('mouseup', up);
 });
 
+// ---------------------------------------------------------------- explorer
+
+// Children of each listed directory, by path. Only the root and expanded
+// directories are listed and watched.
+const dirEntries = new Map();
+let expanded = new Set();
+
+const rootName = (p) => basename(p) || p;
+
+async function loadDir(dir) {
+  try {
+    dirEntries.set(dir, await api.listDir(dir));
+  } catch {
+    dirEntries.delete(dir);
+    expanded.delete(dir);
+  }
+}
+
+function syncWatchedDirs() {
+  const root = settings.explorerRoot;
+  api.watchDirs(root ? [root, ...[...expanded].filter((d) => dirEntries.has(d))] : []);
+}
+
+function treeItem(entry, depth) {
+  const el = document.createElement('div');
+  el.className = entry.dir ? 'tree-item dir' : 'tree-item file';
+  el.role = 'treeitem';
+  el.dataset.path = entry.path;
+  el.title = entry.path;
+  el.style.paddingLeft = `${8 + depth * 14}px`;
+  if (entry.dir) {
+    el.classList.toggle('expanded', expanded.has(entry.path));
+    el.setAttribute('aria-expanded', expanded.has(entry.path));
+  }
+  const twisty = document.createElement('span');
+  twisty.className = 'tree-twisty';
+  const label = document.createElement('span');
+  label.className = 'tree-label';
+  label.textContent = entry.name;
+  el.append(twisty, label);
+  return el;
+}
+
+function renderExplorer() {
+  const root = settings.explorerRoot;
+  els.explorer.hidden = !settings.explorerVisible;
+  els.explorerSplitter.hidden = !settings.explorerVisible;
+  els.explorer.style.width = `${settings.explorerWidth}px`;
+  els.explorerTitle.textContent = root ? rootName(root) : 'Explorateur';
+  els.explorerTitle.title = root || '';
+  const rootListed = root && dirEntries.has(root);
+  els.explorerEmpty.hidden = !!rootListed;
+  const items = [];
+  const walk = (dir, depth) => {
+    for (const entry of dirEntries.get(dir) || []) {
+      items.push(treeItem(entry, depth));
+      if (entry.dir && expanded.has(entry.path)) walk(entry.path, depth + 1);
+    }
+  };
+  if (rootListed) walk(root, 0);
+  els.explorerTree.replaceChildren(...items);
+  markExplorerFiles();
+}
+
+// Highlight the active file and mark the ones open in a tab.
+function markExplorerFiles() {
+  const open = new Set(tabs.map((tab) => tab.path));
+  for (const el of els.explorerTree.querySelectorAll('.tree-item.file')) {
+    el.classList.toggle('active', !!active && el.dataset.path === active.path);
+    el.classList.toggle('open-file', open.has(el.dataset.path));
+  }
+}
+
+async function setExplorerRoot(root) {
+  dirEntries.clear();
+  expanded = new Set();
+  updateSettings({ explorerRoot: root, explorerExpanded: [], explorerVisible: true });
+  await loadDir(root);
+  renderExplorer();
+  syncWatchedDirs();
+}
+
+async function openFolder() {
+  const root = await api.openFolderDialog(settings.explorerRoot);
+  if (root) await setExplorerRoot(root);
+}
+
+async function toggleDir(dir) {
+  if (expanded.has(dir)) {
+    expanded.delete(dir);
+  } else {
+    expanded.add(dir);
+    await loadDir(dir);
+  }
+  updateSettings({ explorerExpanded: [...expanded] });
+  renderExplorer();
+  syncWatchedDirs();
+}
+
+async function onDirChanged(dir) {
+  if (!dirEntries.has(dir)) return;
+  await loadDir(dir);
+  if (dir === settings.explorerRoot && !dirEntries.has(dir)) expanded.clear();
+  // Forget expanded directories that are no longer reachable.
+  for (const d of [...expanded]) {
+    const parent = d.slice(0, d.lastIndexOf('/')) || '/';
+    if (!(dirEntries.get(parent) || []).some((e) => e.path === d)) {
+      expanded.delete(d);
+      dirEntries.delete(d);
+    }
+  }
+  updateSettings({ explorerExpanded: [...expanded] });
+  renderExplorer();
+  syncWatchedDirs();
+}
+
+function toggleExplorer() {
+  updateSettings({ explorerVisible: !settings.explorerVisible });
+  renderExplorer();
+  view.requestMeasure();
+}
+
+async function initExplorer() {
+  const root = settings.explorerRoot;
+  if (!root) return renderExplorer();
+  await loadDir(root);
+  // Parents before children, so a vanished parent drops its descendants.
+  const saved = [...(settings.explorerExpanded || [])].sort((a, b) => a.length - b.length);
+  for (const dir of saved) {
+    const parent = dir.slice(0, dir.lastIndexOf('/')) || '/';
+    if (!(dirEntries.get(parent) || []).some((e) => e.path === dir && e.dir)) continue;
+    expanded.add(dir);
+    await loadDir(dir);
+  }
+  renderExplorer();
+  syncWatchedDirs();
+}
+
+els.explorerTree.addEventListener('click', (e) => {
+  const el = e.target.closest('.tree-item');
+  if (!el) return;
+  if (el.classList.contains('dir')) toggleDir(el.dataset.path);
+  else openPaths([el.dataset.path]);
+});
+$('#explorer-open').addEventListener('click', openFolder);
+$('#explorer-empty-open').addEventListener('click', openFolder);
+
+els.explorerSplitter.addEventListener('mousedown', (e) => {
+  e.preventDefault();
+  const left = els.explorer.getBoundingClientRect().left;
+  document.body.classList.add('resizing');
+  const move = (ev) => {
+    settings.explorerWidth = Math.round(Math.max(150, Math.min(600, ev.clientX - left)));
+    els.explorer.style.width = `${settings.explorerWidth}px`;
+  };
+  const up = () => {
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('mouseup', up);
+    document.body.classList.remove('resizing');
+    updateSettings({ explorerWidth: settings.explorerWidth });
+    view.requestMeasure();
+  };
+  document.addEventListener('mousemove', move);
+  document.addEventListener('mouseup', up);
+});
+
 // ---------------------------------------------------------------- commands
 
 const commands = {
   new: newTab,
   open: openDialog,
+  openFolder,
+  toggleExplorer,
   save: () => active && save(active),
   saveAs: () => active && saveAs(active),
   saveAll,
@@ -626,6 +800,8 @@ const commands = {
 const SHORTCUTS = {
   'ctrl+n': 'new',
   'ctrl+o': 'open',
+  'ctrl+shift+o': 'openFolder',
+  'ctrl+shift+e': 'toggleExplorer',
   'ctrl+s': 'save',
   'ctrl+shift+s': 'saveAs',
   'ctrl+alt+s': 'saveAll',
@@ -705,6 +881,7 @@ document.addEventListener('drop', (e) => {
 
 window.addEventListener('focus', checkExternalChanges);
 api.on('file:changed', checkExternalChanges);
+api.on('dir:changed', onDirChanged);
 
 // ---------------------------------------------------------------- boot
 
@@ -718,6 +895,7 @@ api.on('file:changed', checkExternalChanges);
   applySplitRatio();
   applyViewMode(settings.viewMode);
   view.dispatch({ effects: wrapCompartment.reconfigure(wrapExtension()) });
+  await initExplorer();
 
   const session = settings.session || { files: [], active: 0 };
   const restored = [];

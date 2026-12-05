@@ -98,6 +98,118 @@ button {
 }
 #new-tab:hover { color: var(--fg); }
 
+/* ---------------------------------------------------------------- explorer */
+
+#content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+#documents {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+#explorer {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 240px;
+  min-width: 0;
+  background: var(--panel);
+  user-select: none;
+}
+#explorer[hidden], #explorer-splitter[hidden] { display: none; }
+
+#explorer-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#explorer-title {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#explorer-open {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--muted);
+}
+#explorer-open:hover {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+#explorer-tree {
+  flex: 1;
+  overflow: auto;
+  padding-bottom: 8px;
+}
+#explorer-tree:empty { display: none; }
+
+.tree-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding-right: 8px;
+  color: var(--fg);
+  white-space: nowrap;
+  cursor: default;
+}
+.tree-item:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.tree-item.active { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.tree-item.open-file .tree-label { font-weight: 600; }
+.tree-twisty {
+  flex: none;
+  width: 12px;
+  color: var(--muted);
+  font-size: 9px;
+  text-align: center;
+}
+.tree-item.dir .tree-twisty::before { content: "▶"; }
+.tree-item.dir.expanded .tree-twisty::before { content: "▼"; }
+.tree-label { overflow: hidden; text-overflow: ellipsis; }
+
+#explorer-empty {
+  display: flex;
+  justify-content: center;
+  padding: 16px 12px;
+}
+#explorer-empty[hidden] { display: none; }
+#explorer-empty button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+#explorer-empty button:hover { border-color: var(--accent); }
+
+#explorer-splitter {
+  flex: none;
+  width: 5px;
+  margin: 0 -2px;
+  z-index: 1;
+  cursor: col-resize;
+  background: linear-gradient(to right, transparent 2px, var(--border) 2px, var(--border) 3px, transparent 3px);
+}
+#explorer-splitter:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+
 /* ---------------------------------------------------------------- workspace */
 
 #workspace {

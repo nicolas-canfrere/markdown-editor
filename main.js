@@ -26,7 +26,12 @@ const DEFAULTS = {
   bounds: { width: 1200, height: 800 },
   maximized: false,
   session: { files: [], active: 0 },
+  explorerRoot: null,
+  explorerVisible: false,
+  explorerWidth: 240,
+  explorerExpanded: [],
 };
+const MD_EXTENSIONS = new Set(MD_FILTERS[0].extensions);
 
 let settings;
 let win = null;
@@ -85,6 +90,30 @@ function filesFromArgv(argv, cwd) {
     });
 }
 
+// Directories and Markdown files of one directory, hidden entries excluded,
+// directories first. Symlinks are followed.
+async function listDir(dir) {
+  const entries = await fsp.readdir(dir, { withFileTypes: true });
+  const items = await Promise.all(entries
+    .filter((e) => !e.name.startsWith('.'))
+    .map(async (e) => {
+      const p = path.join(dir, e.name);
+      let isDir = e.isDirectory();
+      if (e.isSymbolicLink()) {
+        try {
+          isDir = (await fsp.stat(p)).isDirectory();
+        } catch {
+          return null; // dangling link
+        }
+      }
+      if (!isDir && !MD_EXTENSIONS.has(path.extname(e.name).slice(1).toLowerCase())) return null;
+      return { name: e.name, path: p, dir: isDir };
+    }));
+  return items
+    .filter(Boolean)
+    .sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
 async function readDoc(p) {
   const [content, stat] = await Promise.all([fsp.readFile(p, 'utf8'), fsp.stat(p)]);
   return { path: p, content, mtime: stat.mtimeMs };
@@ -96,6 +125,37 @@ const send = (channel, ...args) => win && win.webContents.send(channel, ...args)
 // file and renaming it over the original, which would orphan a file watcher.
 const dirWatchers = new Map(); // dir -> { watcher, names: Set, timers: Map }
 const CHANGE_DEBOUNCE_MS = 200;
+
+const treeWatchers = new Map(); // dir -> { watcher, timer }
+
+// Notify the renderer when the content of one of these directories changes.
+function watchDirs(dirs) {
+  const wanted = new Set(dirs);
+  for (const [dir, entry] of treeWatchers) {
+    if (wanted.has(dir)) continue;
+    entry.watcher.close();
+    clearTimeout(entry.timer);
+    treeWatchers.delete(dir);
+  }
+  for (const dir of wanted) {
+    if (treeWatchers.has(dir)) continue;
+    const entry = { watcher: null, timer: null };
+    try {
+      entry.watcher = fs.watch(dir, () => {
+        clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => send('dir:changed', dir), CHANGE_DEBOUNCE_MS);
+      });
+    } catch {
+      continue;
+    }
+    entry.watcher.on('error', () => {
+      entry.watcher.close();
+      treeWatchers.delete(dir);
+      send('dir:changed', dir); // let the renderer find out the directory is gone
+    });
+    treeWatchers.set(dir, entry);
+  }
+}
 
 function watchFiles(paths) {
   const wanted = new Map();
@@ -159,6 +219,7 @@ function buildMenu() {
       submenu: [
         item('Nouveau', 'CmdOrCtrl+N', 'new'),
         item('Ouvrir…', 'CmdOrCtrl+O', 'open'),
+        item('Ouvrir un dossier…', 'CmdOrCtrl+Shift+O', 'openFolder'),
         { type: 'separator' },
         item('Enregistrer', 'CmdOrCtrl+S', 'save'),
         item('Enregistrer sous…', 'CmdOrCtrl+Shift+S', 'saveAs'),
@@ -194,6 +255,8 @@ function buildMenu() {
         item('Markdown seul', 'CmdOrCtrl+1', 'view:editor', { type: 'radio', checked: settings.viewMode === 'editor' }),
         item('Markdown + aperçu', 'CmdOrCtrl+2', 'view:split', { type: 'radio', checked: settings.viewMode === 'split' }),
         item('Aperçu seul', 'CmdOrCtrl+3', 'view:preview', { type: 'radio', checked: settings.viewMode === 'preview' }),
+        { type: 'separator' },
+        item('Explorateur', 'CmdOrCtrl+Shift+E', 'toggleExplorer', { type: 'checkbox', checked: settings.explorerVisible }),
         { type: 'separator' },
         {
           label: 'Thème',
@@ -283,6 +346,14 @@ ipcMain.handle('dialog:open', async () => {
   return res.canceled ? [] : res.filePaths;
 });
 
+ipcMain.handle('dialog:openFolder', async (_e, defaultPath) => {
+  const res = await dialog.showOpenDialog(win, {
+    properties: ['openDirectory'],
+    defaultPath: defaultPath || undefined,
+  });
+  return res.canceled ? null : res.filePaths[0];
+});
+
 ipcMain.handle('dialog:saveAs', async (_e, defaultPath) => {
   const res = await dialog.showSaveDialog(win, { defaultPath, filters: MD_FILTERS });
   if (res.canceled || !res.filePath) return null;
@@ -323,6 +394,10 @@ ipcMain.handle('file:write', async (_e, p, content) => {
   await fsp.writeFile(p, content, 'utf8');
   return (await fsp.stat(p)).mtimeMs;
 });
+
+ipcMain.handle('dir:list', (_e, dir) => listDir(dir));
+
+ipcMain.handle('dirs:watch', (_e, dirs) => watchDirs(dirs));
 
 ipcMain.handle('files:watch', (_e, paths) => watchFiles(paths));
 

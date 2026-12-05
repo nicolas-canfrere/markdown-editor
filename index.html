@@ -10,24 +10,40 @@
   <style id="custom-themes"></style>
 </head>
 <body>
-  <header id="tabbar">
-    <div id="tabs" role="tablist"></div>
-    <button id="new-tab" title="Nouveau fichier (Ctrl+N)" aria-label="Nouveau fichier">+</button>
-  </header>
+  <div id="content">
+    <aside id="explorer" hidden>
+      <div id="explorer-header">
+        <span id="explorer-title"></span>
+        <button id="explorer-open" title="Ouvrir un dossier (Ctrl+Maj+O)" aria-label="Ouvrir un dossier">…</button>
+      </div>
+      <div id="explorer-tree" role="tree"></div>
+      <div id="explorer-empty">
+        <button id="explorer-empty-open">Ouvrir un dossier…</button>
+      </div>
+    </aside>
+    <div id="explorer-splitter" role="separator" aria-orientation="vertical" hidden></div>
 
-  <main id="workspace" class="mode-split">
-    <section id="editor-pane"></section>
-    <div id="splitter" role="separator" aria-orientation="vertical"></div>
-    <section id="preview-pane">
-      <article id="preview" class="markdown-body"></article>
-    </section>
-  </main>
+    <div id="documents">
+      <header id="tabbar">
+        <div id="tabs" role="tablist"></div>
+        <button id="new-tab" title="Nouveau fichier (Ctrl+N)" aria-label="Nouveau fichier">+</button>
+      </header>
 
-  <div id="empty" hidden>
-    <p>Aucun fichier ouvert</p>
-    <div class="empty-actions">
-      <button id="empty-new">Nouveau <kbd>Ctrl+N</kbd></button>
-      <button id="empty-open">Ouvrir… <kbd>Ctrl+O</kbd></button>
+      <main id="workspace" class="mode-split">
+        <section id="editor-pane"></section>
+        <div id="splitter" role="separator" aria-orientation="vertical"></div>
+        <section id="preview-pane">
+          <article id="preview" class="markdown-body"></article>
+        </section>
+      </main>
+
+      <div id="empty" hidden>
+        <p>Aucun fichier ouvert</p>
+        <div class="empty-actions">
+          <button id="empty-new">Nouveau <kbd>Ctrl+N</kbd></button>
+          <button id="empty-open">Ouvrir… <kbd>Ctrl+O</kbd></button>
+        </div>
+      </div>
     </div>
   </div>
 
