@@ -29,6 +29,25 @@ Le paquet `.deb` ajoute l'application au menu, l'associe aux fichiers `.md` et c
 
 Un AppImage est aussi produit dans `release/`. Il nécessite `libfuse2` ; sans elle : `APPIMAGE_EXTRACT_AND_RUN=1 ./release/markdown-editor-1.0.0.AppImage`.
 
+### Mise à jour
+
+Fermer toutes les fenêtres de l'éditeur d'abord : l'application n'accepte qu'une instance, et une instance encore ouverte continue d'exécuter l'ancien code.
+
+Sans changer de version, `--reinstall` est nécessaire, sinon apt considère le paquet comme déjà installé :
+
+```bash
+npm run dist
+sudo apt install --reinstall ./release/markdown-editor-1.0.0.deb
+```
+
+En incrémentant la version (ici 1.0.0 → 1.0.1) :
+
+```bash
+npm version patch --no-git-tag-version
+npm run dist
+sudo apt install ./release/markdown-editor-1.0.1.deb
+```
+
 ## Développement
 
 ```bash
