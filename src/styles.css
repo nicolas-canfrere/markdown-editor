@@ -226,6 +226,8 @@ button {
 
 #editor-pane { flex: 0 0 50%; }
 #preview-pane { flex: 1; overflow: auto; }
+#api-preview { display: block; width: 100%; height: 100%; border: none; }
+#api-preview[hidden], #preview[hidden] { display: none; }
 
 #editor-pane .cm-editor { font-size: var(--font-size); }
 #editor-pane .cm-editor.cm-focused { outline: none; }

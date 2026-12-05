@@ -24,6 +24,7 @@ const els = {
   editorPane: $('#editor-pane'),
   previewPane: $('#preview-pane'),
   preview: $('#preview'),
+  apiPreview: $('#api-preview'),
   splitter: $('#splitter'),
   empty: $('#empty'),
   explorer: $('#explorer'),
@@ -111,6 +112,15 @@ const wrapExtension = () => (settings?.wrap ? EditorView.lineWrapping : []);
 
 // YAML files get YAML highlighting, no preview and no Markdown formatting.
 const isYaml = (tab) => !!tab?.path && /\.ya?ml$/i.test(tab.path);
+
+// OpenAPI/Swagger and AsyncAPI documents are YAML files with a preview,
+// recognised by their top-level version key.
+function apiKind(tab) {
+  if (!isYaml(tab)) return null;
+  const m = /^(openapi|swagger|asyncapi)[ \t]*:/m.exec(tab.state.doc.toString());
+  if (!m) return null;
+  return m[1] === 'asyncapi' ? 'asyncapi' : 'openapi';
+}
 const languageCompartment = new Compartment();
 
 // The highlighting parser is error-tolerant: real validation comes from the
@@ -175,6 +185,14 @@ function onEditorUpdate(update) {
     if (wasDirty !== active.dirty) {
       renderTabs();
       updateTitle();
+    }
+    // Adding or removing the openapi/asyncapi key turns the preview on or off.
+    if (isYaml(active)) {
+      const kind = apiKind(active);
+      if (kind !== active.apiKind) {
+        active.apiKind = kind;
+        applyViewMode();
+      }
     }
     schedulePreview();
   }
@@ -264,12 +282,19 @@ function baseUrl() {
 let previewTimer = null;
 function schedulePreview() {
   clearTimeout(previewTimer);
-  previewTimer = setTimeout(renderPreview, 120);
+  previewTimer = setTimeout(renderPreview, active?.apiKind ? 400 : 120);
 }
 
 function renderPreview() {
   clearTimeout(previewTimer);
   if (!active || effectiveViewMode() === 'editor') return;
+  const kind = apiKind(active);
+  els.preview.hidden = !!kind;
+  els.apiPreview.hidden = !kind;
+  if (kind) {
+    showApiPreview(kind, active.state.doc.toString());
+    return;
+  }
   slugCounts = new Map();
   const html = marked.parse(active.state.doc.toString());
   const fragment = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
@@ -297,6 +322,32 @@ els.preview.addEventListener('click', (e) => {
     const target = decodeURIComponent(new URL(href, baseUrl()).pathname);
     if (/\.(md|markdown|mdown|mkd|mdx|txt)$/i.test(target)) openPaths([target]);
     else api.openPath(target);
+  }
+});
+
+// API documents are rendered in a sandboxed frame (api-preview.html) with its
+// own CSP, so that 'unsafe-eval' never applies to this page.
+let apiFrameReady = false;
+let apiPending = null;
+
+function showApiPreview(kind, source) {
+  apiPending = { kind, source };
+  if (!els.apiPreview.getAttribute('src')) els.apiPreview.src = 'app://preview/api-preview.html';
+  if (apiFrameReady) flushApiPreview();
+}
+
+function flushApiPreview() {
+  els.apiPreview.contentWindow.postMessage(apiPending, '*');
+  apiPending = null;
+}
+
+window.addEventListener('message', (e) => {
+  if (e.source !== els.apiPreview.contentWindow || !e.data) return;
+  if (e.data.type === 'ready') {
+    apiFrameReady = true;
+    if (apiPending) flushApiPreview();
+  } else if (e.data.type === 'open' && typeof e.data.href === 'string') {
+    api.openExternal(e.data.href);
   }
 });
 
@@ -575,16 +626,17 @@ function applyFontSize() {
   view.requestMeasure();
 }
 
-// The view mode actually shown: YAML tabs are always editor-only, without
-// changing the user's setting.
-const effectiveViewMode = () => (isYaml(active) ? 'editor' : settings.viewMode);
+// The view mode actually shown: plain YAML tabs (not OpenAPI/AsyncAPI) are
+// always editor-only, without changing the user's setting.
+const hasNoPreview = (tab) => isYaml(tab) && !apiKind(tab);
+const effectiveViewMode = () => (hasNoPreview(active) ? 'editor' : settings.viewMode);
 
 function applyViewMode() {
   const mode = effectiveViewMode();
   els.workspace.className = `mode-${mode}`;
   for (const btn of document.querySelectorAll('#view-switch button')) {
     btn.classList.toggle('active', btn.dataset.mode === mode);
-    btn.disabled = isYaml(active);
+    btn.disabled = hasNoPreview(active);
   }
   if (mode !== 'editor') renderPreview();
   if (mode !== 'preview' && active) view.focus();

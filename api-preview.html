@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Kept apart from index.html: the AsyncAPI renderer compiles its schemas
+       at runtime (ajv) and needs 'unsafe-eval'. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:">
+  <title>Aperçu de l'API</title>
+  <style>
+    html, body { margin: 0; background: #ffffff; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="dist/api-preview/index.js"></script>
+</body>
+</html>

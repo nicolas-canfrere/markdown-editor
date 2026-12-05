@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: https: http:; font-src 'self' data:; connect-src 'none'; object-src 'none'">
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: https: http:; font-src 'self' data:; connect-src 'none'; frame-src app:; object-src 'none'">
   <title>Markdown Editor</title>
   <link rel="stylesheet" href="src/themes.css">
   <link rel="stylesheet" href="src/styles.css">
@@ -34,6 +34,7 @@
         <div id="splitter" role="separator" aria-orientation="vertical"></div>
         <section id="preview-pane">
           <article id="preview" class="markdown-body"></article>
+          <iframe id="api-preview" sandbox="allow-scripts" title="Aperçu de l'API" hidden></iframe>
         </section>
       </main>
 

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, shell } = require('electron');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -121,6 +121,25 @@ async function listDir(dir) {
 async function readDoc(p) {
   const [content, stat] = await Promise.all([fsp.readFile(p, 'utf8'), fsp.stat(p)]);
   return { path: p, content, mtime: stat.mtimeMs };
+}
+
+// The API preview frame is sandboxed (opaque origin), and Chromium refuses to
+// load file:// resources from such a frame. Its few files are served over
+// app://preview/ instead; nothing else of the app is reachable this way.
+const PREVIEW_SCHEME = 'app';
+const PREVIEW_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+protocol.registerSchemesAsPrivileged([{ scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true } }]);
+
+async function servePreviewFile(request) {
+  const rel = decodeURIComponent(new URL(request.url).pathname); // dot segments already resolved
+  const allowed = rel === '/api-preview.html' || rel.startsWith('/dist/api-preview/');
+  const type = PREVIEW_TYPES[path.extname(rel)];
+  if (!allowed || !type) return new Response(null, { status: 404 });
+  try {
+    return new Response(await fsp.readFile(path.join(__dirname, rel)), { headers: { 'content-type': type } });
+  } catch {
+    return new Response(null, { status: 404 });
+  }
 }
 
 const send = (channel, ...args) => win && win.webContents.send(channel, ...args);
@@ -432,6 +451,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    protocol.handle(PREVIEW_SCHEME, servePreviewFile);
     loadSettings();
     ensureThemesDir();
     buildMenu();

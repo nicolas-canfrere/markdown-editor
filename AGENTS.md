@@ -14,6 +14,7 @@ No framework, no TypeScript, no test suite. UI strings are in French; code, iden
 | `main.js` | Main process: window, native menu, settings, file I/O, dialogs, single-instance handling, IPC handlers. |
 | `preload.js` | Exposes `window.api` through `contextBridge`. Every IPC channel the renderer uses must be listed here. |
 | `index.html` | Page shell and Content-Security-Policy. |
+| `api-preview.html`, `src/api-preview/` | Sandboxed frame that renders OpenAPI (Swagger UI) and AsyncAPI documents, with its own CSP. Bundled into `dist/api-preview/`. |
 | `src/renderer.js` | All renderer logic: CodeMirror editor, tabs, preview, shortcuts, commands. Bundled by esbuild into `dist/`. |
 | `src/themes.css` | Built-in themes, as CSS variables under `:root[data-theme="<id>"]`. |
 | `src/styles.css` | Layout and preview styles. Uses only theme variables, never raw colors. |
@@ -25,9 +26,9 @@ No framework, no TypeScript, no test suite. UI strings are in French; code, iden
 ## Commands
 
 ```bash
-npm run build   # bundle src/renderer.js -> dist/ (required after any renderer change)
+npm run build   # bundle src/renderer.js and src/api-preview/ -> dist/ (required after any renderer change)
 npm start       # build + launch
-npm run watch   # rebuild on change
+npm run watch   # rebuild src/renderer.js on change (not the API preview frame)
 npm run dist    # build + .deb and AppImage in release/
 ```
 
@@ -37,6 +38,7 @@ On Ubuntu, launching the npm-installed Electron needs `--no-sandbox` (or a root-
 
 - **Security model**: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. The renderer has no Node access; anything touching the filesystem or the OS goes through an `ipcMain.handle` in `main.js` and a matching entry in `preload.js`. Keep it that way.
 - **Preview HTML** is always passed through `DOMPurify.sanitize` before insertion. Navigation and `window.open` are blocked in `main.js`; links are intercepted in the renderer and routed to `shell.openExternal` (http/https/mailto only) or `shell.openPath`.
+- **API preview frame**: OpenAPI/AsyncAPI YAML files (detected by their top-level `openapi`/`swagger`/`asyncapi` key) are previewed in `<iframe sandbox="allow-scripts">`, so the frame has an opaque origin and no access to `window.api`. Its CSP allows `'unsafe-eval'` (needed by the AsyncAPI renderer's ajv); the main page's CSP must never get it. A sandboxed frame cannot load `file://`, so `main.js` serves `api-preview.html` and `dist/api-preview/` over `app://preview/` and nothing else. The renderer sends the document with `postMessage`; the frame sends back `ready` and external links to open.
 - **State ownership**: the renderer owns tab state. The main process owns `settings.json` and is the only one writing it (`settings:set`). The menu is rebuilt on every settings change so radio/checkbox items stay in sync.
 - **Menu → renderer**: menu items send `menu` events with an action string. Those actions map to the `commands` object in `src/renderer.js`.
 - **Shortcuts**: menu items are built with `item()` and `registerAccelerator: false`. They only *display* the accelerator. App-wide keys are handled by the `SHORTCUTS` map in `src/renderer.js` (capture-phase `keydown`). Editing keys (undo, find, bold…) belong to CodeMirror keymaps. Adding a shortcut means updating both the menu label and one of those two places. Digits are matched on `e.code` so they work on AZERTY.

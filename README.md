@@ -7,7 +7,7 @@
 ## Fonctionnalités
 
 - Coloration syntaxique du Markdown, y compris des blocs de code (selon le langage du bloc).
-- Fichiers YAML (`.yaml`, `.yml`) : coloration et validation (erreurs soulignées, message au survol), sans aperçu ni raccourcis de mise en forme Markdown.
+- Fichiers YAML (`.yaml`, `.yml`) : coloration et validation (erreurs soulignées, message au survol), sans raccourcis de mise en forme Markdown. Pas d'aperçu, sauf pour les descriptions d'API, reconnues à leur clé `openapi`, `swagger` ou `asyncapi` : rendu Swagger UI ou AsyncAPI, mis à jour pendant la frappe.
 - Trois modes d'affichage : Markdown seul, Markdown + aperçu (séparateur redimensionnable, défilement synchronisé), aperçu seul.
 - Onglets : plusieurs fichiers ouverts, indicateur de modifications, fermeture au clic du milieu.
 - Nouveau, ouvrir (sélection multiple), enregistrer, enregistrer sous, tout enregistrer, fermer, avec confirmation avant de perdre des modifications.
