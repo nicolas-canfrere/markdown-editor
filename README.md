@@ -10,7 +10,7 @@
 - Trois modes d'affichage : Markdown seul, Markdown + aperçu (séparateur redimensionnable, défilement synchronisé), aperçu seul.
 - Onglets : plusieurs fichiers ouverts, indicateur de modifications, fermeture au clic du milieu.
 - Nouveau, ouvrir (sélection multiple), enregistrer, enregistrer sous, tout enregistrer, fermer, avec confirmation avant de perdre des modifications.
-- Thèmes intégrés (clair, sombre, sépia, nord) et thèmes personnalisés en CSS.
+- Thèmes intégrés (clair, sombre, sépia, nord, Dracula, GitHub sombre, Gruvbox sombre et clair) et thèmes personnalisés en CSS.
 - Rechercher / remplacer, raccourcis de mise en forme.
 - Aperçu : tables GFM, listes de tâches, code coloré, images en chemin relatif, liens d'ancre ; les liens web s'ouvrent dans le navigateur et les liens vers d'autres `.md` dans un nouvel onglet. Le HTML est assaini (DOMPurify).
 - Glisser-déposer de fichiers, ouverture depuis la ligne de commande (dans la fenêtre déjà ouverte).

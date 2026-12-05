@@ -8,6 +8,10 @@ const BUILTIN_THEMES = [
   { id: 'dark', label: 'Sombre' },
   { id: 'sepia', label: 'Sépia' },
   { id: 'nord', label: 'Nord' },
+  { id: 'dracula', label: 'Dracula' },
+  { id: 'github-dark', label: 'GitHub sombre' },
+  { id: 'gruvbox-dark', label: 'Gruvbox sombre' },
+  { id: 'gruvbox-light', label: 'Gruvbox clair' },
 ];
 const MD_FILTERS = [
   { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd', 'mdx', 'txt'] },
