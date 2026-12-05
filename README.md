@@ -24,12 +24,12 @@
 ```bash
 npm install
 npm run dist
-sudo apt install ./release/markdown-editor-1.0.1.deb
+sudo apt install ./release/markdown-editor-1.0.2.deb
 ```
 
 Le paquet `.deb` ajoute l'application au menu, l'associe aux fichiers `.md` et configure le bac à sable d'Electron.
 
-Un AppImage est aussi produit dans `release/`. Il nécessite `libfuse2` ; sans elle : `APPIMAGE_EXTRACT_AND_RUN=1 ./release/markdown-editor-1.0.1.AppImage`.
+Un AppImage est aussi produit dans `release/`. Il nécessite `libfuse2` ; sans elle : `APPIMAGE_EXTRACT_AND_RUN=1 ./release/markdown-editor-1.0.2.AppImage`.
 
 ### Mise à jour
 
@@ -39,15 +39,15 @@ Sans changer de version, `--reinstall` est nécessaire, sinon apt considère le 
 
 ```bash
 npm run dist
-sudo apt install --reinstall ./release/markdown-editor-1.0.1.deb
+sudo apt install --reinstall ./release/markdown-editor-1.0.2.deb
 ```
 
-En incrémentant la version (ici 1.0.1 → 1.0.2) :
+En incrémentant la version (ici 1.0.2 → 1.0.3) :
 
 ```bash
 npm version patch --no-git-tag-version
 npm run dist
-sudo apt install ./release/markdown-editor-1.0.2.deb
+sudo apt install ./release/markdown-editor-1.0.3.deb
 ```
 
 ## Développement

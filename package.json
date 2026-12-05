@@ -1,6 +1,6 @@
 {
   "name": "markdown-editor",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Lightweight themeable Markdown editor",
   "main": "main.js",
   "scripts": {
