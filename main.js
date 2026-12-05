@@ -13,8 +13,12 @@ const BUILTIN_THEMES = [
   { id: 'gruvbox-dark', label: 'Gruvbox sombre' },
   { id: 'gruvbox-light', label: 'Gruvbox clair' },
 ];
+const MD_EXTENSIONS = ['md', 'markdown', 'mdown', 'mkd', 'mdx', 'txt'];
+const YAML_EXTENSIONS = ['yaml', 'yml'];
 const MD_FILTERS = [
-  { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd', 'mdx', 'txt'] },
+  { name: 'Markdown et YAML', extensions: [...MD_EXTENSIONS, ...YAML_EXTENSIONS] },
+  { name: 'Markdown', extensions: MD_EXTENSIONS },
+  { name: 'YAML', extensions: YAML_EXTENSIONS },
   { name: 'Tous les fichiers', extensions: ['*'] },
 ];
 const DEFAULTS = {
@@ -31,7 +35,7 @@ const DEFAULTS = {
   explorerWidth: 240,
   explorerExpanded: [],
 };
-const MD_EXTENSIONS = new Set(MD_FILTERS[0].extensions);
+const DOC_EXTENSIONS = new Set(MD_FILTERS[0].extensions);
 
 let settings;
 let win = null;
@@ -90,7 +94,7 @@ function filesFromArgv(argv, cwd) {
     });
 }
 
-// Directories and Markdown files of one directory, hidden entries excluded,
+// Directories and Markdown/YAML files of one directory, hidden entries excluded,
 // directories first. Symlinks are followed.
 async function listDir(dir) {
   const entries = await fsp.readdir(dir, { withFileTypes: true });
@@ -106,7 +110,7 @@ async function listDir(dir) {
           return null; // dangling link
         }
       }
-      if (!isDir && !MD_EXTENSIONS.has(path.extname(e.name).slice(1).toLowerCase())) return null;
+      if (!isDir && !DOC_EXTENSIONS.has(path.extname(e.name).slice(1).toLowerCase())) return null;
       return { name: e.name, path: p, dir: isDir };
     }));
   return items

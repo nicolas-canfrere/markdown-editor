@@ -7,13 +7,14 @@
 ## Fonctionnalités
 
 - Coloration syntaxique du Markdown, y compris des blocs de code (selon le langage du bloc).
+- Fichiers YAML (`.yaml`, `.yml`) : coloration et validation (erreurs soulignées, message au survol), sans aperçu ni raccourcis de mise en forme Markdown.
 - Trois modes d'affichage : Markdown seul, Markdown + aperçu (séparateur redimensionnable, défilement synchronisé), aperçu seul.
 - Onglets : plusieurs fichiers ouverts, indicateur de modifications, fermeture au clic du milieu.
 - Nouveau, ouvrir (sélection multiple), enregistrer, enregistrer sous, tout enregistrer, fermer, avec confirmation avant de perdre des modifications.
 - Thèmes intégrés (clair, sombre, sépia, nord, Dracula, GitHub sombre, Gruvbox sombre et clair) et thèmes personnalisés en CSS.
 - Rechercher / remplacer, raccourcis de mise en forme.
 - Aperçu : tables GFM, listes de tâches, code coloré, images en chemin relatif, liens d'ancre ; les liens web s'ouvrent dans le navigateur et les liens vers d'autres `.md` dans un nouvel onglet. Le HTML est assaini (DOMPurify).
-- Explorateur de dossier en panneau latéral : dossiers et fichiers Markdown, fichiers cachés exclus, mis à jour en direct.
+- Explorateur de dossier en panneau latéral : dossiers et fichiers Markdown et YAML, fichiers cachés exclus, mis à jour en direct.
 - Glisser-déposer de fichiers, ouverture depuis la ligne de commande (dans la fenêtre déjà ouverte).
 - Rechargement des fichiers modifiés par un autre programme.
 - Restauration de la session : fichiers ouverts, réglages, taille de la fenêtre.

@@ -300,6 +300,7 @@ kbd {
   color: var(--muted);
 }
 #view-switch button:hover { color: var(--fg); }
+#view-switch button:disabled { opacity: 0.4; cursor: default; color: var(--muted); }
 #view-switch button.active {
   color: var(--fg);
   background: color-mix(in srgb, var(--fg) 10%, transparent);

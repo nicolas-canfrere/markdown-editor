@@ -7,6 +7,9 @@ import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo } from
 import { searchKeymap, highlightSelectionMatches, openSearchPanel } from '@codemirror/search';
 import { syntaxHighlighting, HighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { yaml } from '@codemirror/lang-yaml';
+import { linter, lintGutter } from '@codemirror/lint';
+import { parseAllDocuments } from 'yaml';
 import { languages } from '@codemirror/language-data';
 import { tags as t } from '@lezer/highlight';
 import { marked } from 'marked';
@@ -92,6 +95,8 @@ const editorTheme = EditorView.theme({
   '.cm-textfield': { backgroundColor: 'var(--bg)', color: 'var(--fg)', border: '1px solid var(--border)', borderRadius: '4px' },
   '.cm-button': { backgroundImage: 'none', backgroundColor: 'var(--tab-active)', color: 'var(--fg)', border: '1px solid var(--border)', borderRadius: '4px' },
   '.cm-panel.cm-search label': { fontSize: '90%' },
+  '.cm-tooltip': { backgroundColor: 'var(--panel)', color: 'var(--fg)', border: '1px solid var(--border)' },
+  '.cm-diagnostic-error': { borderLeftColor: 'var(--danger)' },
 });
 
 const formattingKeymap = [
@@ -104,7 +109,35 @@ const formattingKeymap = [
 const wrapCompartment = new Compartment();
 const wrapExtension = () => (settings?.wrap ? EditorView.lineWrapping : []);
 
-function createState(doc) {
+// YAML files get YAML highlighting, no preview and no Markdown formatting.
+const isYaml = (tab) => !!tab?.path && /\.ya?ml$/i.test(tab.path);
+const languageCompartment = new Compartment();
+
+// The highlighting parser is error-tolerant: real validation comes from the
+// `yaml` package, whose error offsets are absolute in the source.
+const yamlLinter = linter((v) => {
+  const source = v.state.doc.toString();
+  const max = source.length;
+  return parseAllDocuments(source).flatMap((doc) => [
+    ...doc.errors.map((e) => [e, 'error']),
+    ...doc.warnings.map((e) => [e, 'warning']),
+  ]).map(([e, severity]) => {
+    const from = Math.min(e.pos[0], max);
+    return {
+      from,
+      to: Math.max(from, Math.min(e.pos[1], max)),
+      severity,
+      // Drop the "at line X, column Y:" suffix and the code excerpt.
+      message: e.message.split('\n')[0].replace(/ at line \d+, column \d+:?$/, ''),
+    };
+  });
+}, { delay: 300 });
+
+const languageExtension = (path) => (isYaml({ path })
+  ? [yaml(), yamlLinter, lintGutter()]
+  : markdown({ base: markdownLanguage, codeLanguages: languages }));
+
+function createState(doc, path = null) {
   return EditorState.create({
     doc,
     extensions: [
@@ -122,7 +155,7 @@ function createState(doc) {
       highlightActiveLine(),
       highlightSelectionMatches(),
       keymap.of([...formattingKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-      markdown({ base: markdownLanguage, codeLanguages: languages }),
+      languageCompartment.of(languageExtension(path)),
       syntaxHighlighting(highlightStyle),
       editorTheme,
       wrapCompartment.of(wrapExtension()),
@@ -150,6 +183,7 @@ function onEditorUpdate(update) {
 
 // Toggle a symmetric inline marker (**, _, `) around each selection.
 function toggleMark(mark) {
+  if (isYaml(active)) return true;
   const { state } = view;
   const len = mark.length;
   view.dispatch(state.changeByRange((range) => {
@@ -171,6 +205,7 @@ function toggleMark(mark) {
 }
 
 function insertLink() {
+  if (isYaml(active)) return true;
   const { state } = view;
   view.dispatch(state.changeByRange((range) => {
     const text = state.sliceDoc(range.from, range.to) || 'texte';
@@ -234,7 +269,7 @@ function schedulePreview() {
 
 function renderPreview() {
   clearTimeout(previewTimer);
-  if (!active || settings.viewMode === 'editor') return;
+  if (!active || effectiveViewMode() === 'editor') return;
   slugCounts = new Map();
   const html = marked.parse(active.state.doc.toString());
   const fragment = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
@@ -267,7 +302,7 @@ els.preview.addEventListener('click', (e) => {
 
 // Editor -> preview proportional scroll sync in split mode.
 view.scrollDOM.addEventListener('scroll', () => {
-  if (settings.viewMode !== 'split') return;
+  if (effectiveViewMode() !== 'split') return;
   const src = view.scrollDOM;
   const max = src.scrollHeight - src.clientHeight;
   const ratio = max > 0 ? src.scrollTop / max : 0;
@@ -280,7 +315,7 @@ view.scrollDOM.addEventListener('scroll', () => {
 const basename = (p) => p.slice(p.lastIndexOf('/') + 1);
 
 function createTab({ path = null, content = '', mtime = null } = {}) {
-  const state = createState(content);
+  const state = createState(content, path);
   const tab = {
     id: ++tabSeq,
     path,
@@ -308,7 +343,7 @@ function activate(tab) {
     view.setState(tab.state);
     view.dispatch({ effects: wrapCompartment.reconfigure(wrapExtension()) });
     requestAnimationFrame(() => (view.scrollDOM.scrollTop = tab.scrollTop));
-    renderPreview();
+    applyViewMode();
     view.focus();
   }
   renderTabs();
@@ -442,8 +477,12 @@ async function saveAs(tab) {
   if (other) removeTab(other);
   tab.path = target;
   tab.name = basename(target);
+  const effects = languageCompartment.reconfigure(languageExtension(target));
+  if (tab === active) view.dispatch({ effects });
+  else tab.state = tab.state.update({ effects }).state;
   const ok = await writeTab(tab);
-  if (ok && tab === active) renderPreview(); // relative image paths may have changed
+  // The extension may have changed (preview on/off) and so may relative image paths.
+  if (ok && tab === active) applyViewMode();
   return ok;
 }
 
@@ -502,7 +541,7 @@ async function checkExternalChanges() {
       ))) continue;
       const doc = await api.readFile(tab.path);
       tab.mtime = doc.mtime;
-      tab.state = createState(doc.content);
+      tab.state = createState(doc.content, tab.path);
       tab.saved = tab.state.doc;
       tab.dirty = false;
       if (tab === active) {
@@ -536,10 +575,16 @@ function applyFontSize() {
   view.requestMeasure();
 }
 
-function applyViewMode(mode) {
+// The view mode actually shown: YAML tabs are always editor-only, without
+// changing the user's setting.
+const effectiveViewMode = () => (isYaml(active) ? 'editor' : settings.viewMode);
+
+function applyViewMode() {
+  const mode = effectiveViewMode();
   els.workspace.className = `mode-${mode}`;
   for (const btn of document.querySelectorAll('#view-switch button')) {
     btn.classList.toggle('active', btn.dataset.mode === mode);
+    btn.disabled = isYaml(active);
   }
   if (mode !== 'editor') renderPreview();
   if (mode !== 'preview' && active) view.focus();
@@ -557,7 +602,7 @@ function updateSettings(partial) {
 
 function setViewMode(mode) {
   updateSettings({ viewMode: mode });
-  applyViewMode(mode);
+  applyViewMode();
 }
 
 function setFontSize(size) {
@@ -769,7 +814,7 @@ const commands = {
   redo: () => active && redo(view),
   find: () => {
     if (!active) return;
-    if (settings.viewMode === 'preview') setViewMode('split');
+    if (effectiveViewMode() === 'preview') setViewMode('split');
     openSearchPanel(view);
   },
   bold: () => active && toggleMark('**'),
@@ -893,7 +938,7 @@ api.on('dir:changed', onDirChanged);
   applyTheme(settings.theme);
   applyFontSize();
   applySplitRatio();
-  applyViewMode(settings.viewMode);
+  applyViewMode();
   view.dispatch({ effects: wrapCompartment.reconfigure(wrapExtension()) });
   await initExplorer();
 
