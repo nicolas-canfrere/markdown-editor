@@ -5,9 +5,12 @@ import {
 } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo } from '@codemirror/commands';
 import { searchKeymap, highlightSelectionMatches, openSearchPanel } from '@codemirror/search';
-import { syntaxHighlighting, HighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language';
+import {
+  syntaxHighlighting, HighlightStyle, bracketMatching, indentOnInput, ensureSyntaxTree,
+} from '@codemirror/language';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { yaml } from '@codemirror/lang-yaml';
+import { json } from '@codemirror/lang-json';
 import { linter, lintGutter } from '@codemirror/lint';
 import { parseAllDocuments } from 'yaml';
 import { languages } from '@codemirror/language-data';
@@ -110,16 +113,40 @@ const formattingKeymap = [
 const wrapCompartment = new Compartment();
 const wrapExtension = () => (settings?.wrap ? EditorView.lineWrapping : []);
 
-// YAML files get YAML highlighting, no preview and no Markdown formatting.
-const isYaml = (tab) => !!tab?.path && /\.ya?ml$/i.test(tab.path);
+// YAML and JSON data files get their own highlighting and validation, no
+// preview and no Markdown formatting. Returns 'yaml', 'json' or null.
+function dataFormat(tab) {
+  const m = /\.(ya?ml|json)$/i.exec(tab?.path || '');
+  if (!m) return null;
+  return m[1].toLowerCase() === 'json' ? 'json' : 'yaml';
+}
 
-// OpenAPI/Swagger and AsyncAPI documents are YAML files with a preview,
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+const kindOfKey = (key) => (key === 'asyncapi' ? 'asyncapi' : 'openapi');
+
+// OpenAPI/Swagger and AsyncAPI documents are data files with a preview,
 // recognised by their top-level version key.
 function apiKind(tab) {
-  if (!isYaml(tab)) return null;
-  const m = /^(openapi|swagger|asyncapi)[ \t]*:/m.exec(tab.state.doc.toString());
-  if (!m) return null;
-  return m[1] === 'asyncapi' ? 'asyncapi' : 'openapi';
+  const format = dataFormat(tab);
+  if (!format) return null;
+  const text = tab.state.doc.toString();
+  if (format === 'yaml') {
+    const m = /^(openapi|swagger|asyncapi)[ \t]*:/m.exec(text);
+    return m ? kindOfKey(m[1]) : null;
+  }
+  const doc = parseJson(text);
+  // While the JSON is invalid (mid-edit), keep the kind known so far.
+  if (doc === undefined) return tab.apiKind ?? null;
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
+  const key = ['openapi', 'swagger', 'asyncapi'].find((k) => Object.hasOwn(doc, k));
+  return key ? kindOfKey(key) : null;
 }
 const languageCompartment = new Compartment();
 
@@ -143,9 +170,44 @@ const yamlLinter = linter((v) => {
   });
 }, { delay: 300 });
 
-const languageExtension = (path) => (isYaml({ path })
-  ? [yaml(), yamlLinter, lintGutter()]
-  : markdown({ base: markdownLanguage, codeLanguages: languages }));
+// JSON.parse decides validity. Recent V8 messages do not always give the
+// error offset (`Unexpected token ']', ..."` has none), so fall back to the
+// first error node of the JSON syntax tree.
+const jsonLinter = linter((v) => {
+  const { state } = v;
+  try {
+    JSON.parse(state.doc.toString());
+    return [];
+  } catch (err) {
+    let from = 0;
+    const m = /at position (\d+)/.exec(err.message);
+    if (m) {
+      from = Math.min(+m[1], state.doc.length);
+    } else {
+      ensureSyntaxTree(state, state.doc.length, 200)?.iterate({
+        enter: (node) => {
+          if (!node.type.isError) return true;
+          from = node.from;
+          return false;
+        },
+      });
+    }
+    return [{
+      from,
+      to: Math.min(from + 1, state.doc.length),
+      severity: 'error',
+      // Drop the quoted excerpt and the "in JSON at position N (line L column C)" tail.
+      message: err.message.replace(/, (\.\.\.)?".*$/s, '').replace(/ in JSON at position \d+.*$/s, ''),
+    }];
+  }
+}, { delay: 300 });
+
+function languageExtension(path) {
+  const format = dataFormat({ path });
+  if (format === 'yaml') return [yaml(), yamlLinter, lintGutter()];
+  if (format === 'json') return [json(), jsonLinter, lintGutter()];
+  return markdown({ base: markdownLanguage, codeLanguages: languages });
+}
 
 function createState(doc, path = null) {
   return EditorState.create({
@@ -187,7 +249,7 @@ function onEditorUpdate(update) {
       updateTitle();
     }
     // Adding or removing the openapi/asyncapi key turns the preview on or off.
-    if (isYaml(active)) {
+    if (dataFormat(active)) {
       const kind = apiKind(active);
       if (kind !== active.apiKind) {
         active.apiKind = kind;
@@ -201,7 +263,7 @@ function onEditorUpdate(update) {
 
 // Toggle a symmetric inline marker (**, _, `) around each selection.
 function toggleMark(mark) {
-  if (isYaml(active)) return true;
+  if (dataFormat(active)) return true;
   const { state } = view;
   const len = mark.length;
   view.dispatch(state.changeByRange((range) => {
@@ -223,7 +285,7 @@ function toggleMark(mark) {
 }
 
 function insertLink() {
-  if (isYaml(active)) return true;
+  if (dataFormat(active)) return true;
   const { state } = view;
   view.dispatch(state.changeByRange((range) => {
     const text = state.sliceDoc(range.from, range.to) || 'texte';
@@ -292,7 +354,10 @@ function renderPreview() {
   els.preview.hidden = !!kind;
   els.apiPreview.hidden = !kind;
   if (kind) {
-    showApiPreview(kind, active.state.doc.toString());
+    const source = active.state.doc.toString();
+    // Invalid JSON mid-edit: leave the last valid rendering in place.
+    if (dataFormat(active) === 'json' && parseJson(source) === undefined) return;
+    showApiPreview(kind, source);
     return;
   }
   slugCounts = new Map();
@@ -392,6 +457,7 @@ function activate(tab) {
   els.empty.hidden = !!tab;
   if (tab) {
     view.setState(tab.state);
+    tab.apiKind = apiKind(tab); // known kind, kept while the JSON is invalid
     view.dispatch({ effects: wrapCompartment.reconfigure(wrapExtension()) });
     requestAnimationFrame(() => (view.scrollDOM.scrollTop = tab.scrollTop));
     applyViewMode();
@@ -626,9 +692,9 @@ function applyFontSize() {
   view.requestMeasure();
 }
 
-// The view mode actually shown: plain YAML tabs (not OpenAPI/AsyncAPI) are
-// always editor-only, without changing the user's setting.
-const hasNoPreview = (tab) => isYaml(tab) && !apiKind(tab);
+// The view mode actually shown: plain YAML/JSON tabs (not OpenAPI/AsyncAPI)
+// are always editor-only, without changing the user's setting.
+const hasNoPreview = (tab) => !!dataFormat(tab) && !apiKind(tab);
 const effectiveViewMode = () => (hasNoPreview(active) ? 'editor' : settings.viewMode);
 
 function applyViewMode() {

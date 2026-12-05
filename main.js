@@ -15,10 +15,12 @@ const BUILTIN_THEMES = [
 ];
 const MD_EXTENSIONS = ['md', 'markdown', 'mdown', 'mkd', 'mdx', 'txt'];
 const YAML_EXTENSIONS = ['yaml', 'yml'];
+const JSON_EXTENSIONS = ['json'];
 const MD_FILTERS = [
-  { name: 'Markdown et YAML', extensions: [...MD_EXTENSIONS, ...YAML_EXTENSIONS] },
+  { name: 'Markdown, YAML et JSON', extensions: [...MD_EXTENSIONS, ...YAML_EXTENSIONS, ...JSON_EXTENSIONS] },
   { name: 'Markdown', extensions: MD_EXTENSIONS },
   { name: 'YAML', extensions: YAML_EXTENSIONS },
+  { name: 'JSON', extensions: JSON_EXTENSIONS },
   { name: 'Tous les fichiers', extensions: ['*'] },
 ];
 const DEFAULTS = {
@@ -94,7 +96,7 @@ function filesFromArgv(argv, cwd) {
     });
 }
 
-// Directories and Markdown/YAML files of one directory, hidden entries excluded,
+// Directories and Markdown/YAML/JSON files of one directory, hidden entries excluded,
 // directories first. Symlinks are followed.
 async function listDir(dir) {
   const entries = await fsp.readdir(dir, { withFileTypes: true });
